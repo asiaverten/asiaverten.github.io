@@ -2,6 +2,7 @@
 import { nextTick, onMounted, ref, watch } from 'vue'
 import searchIcon from '@/assets/icons/search_icon.svg'
 import type { Section } from '@/types'
+import { VISIBLE_SECTIONS, isSectionShown } from '@/config'
 
 const props = defineProps<{
   sections: Section[]
@@ -51,7 +52,7 @@ const total = () => Object.entries(props.counts).reduce((n, [k, v]) => (k.starts
         <button
           type="button"
           class="tabs__btn btn-reset"
-          :class="{ tabs__btn_active: !section && !query }"
+          :class="{ tabs__btn_active: !section && !query, 'is-hidden': VISIBLE_SECTIONS.length > 0 }"
           :aria-pressed="!section && !query"
           @click="emit('section', null)"
         >
@@ -62,7 +63,7 @@ const total = () => Object.entries(props.counts).reduce((n, [k, v]) => (k.starts
           :key="s.slug"
           type="button"
           class="tabs__btn btn-reset"
-          :class="{ tabs__btn_active: section?.slug === s.slug && !query }"
+          :class="{ tabs__btn_active: section?.slug === s.slug && !query, 'is-hidden': !isSectionShown(s.slug) }"
           :aria-pressed="section?.slug === s.slug && !query"
           @click="emit('section', s.slug)"
         >
@@ -77,7 +78,7 @@ const total = () => Object.entries(props.counts).reduce((n, [k, v]) => (k.starts
           v-model="text"
           class="search__input"
           type="search"
-          placeholder="Поиск: роза, жакет, начинающих…"
+          placeholder="Поиск по названию и описанию"
           autocomplete="off"
           enterkeyhint="search"
           @input="onInput"

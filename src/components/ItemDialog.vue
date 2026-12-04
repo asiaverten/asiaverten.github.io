@@ -2,7 +2,6 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import chevronLeft from '@/assets/icons/chevron-left.svg'
 import chevronRight from '@/assets/icons/chevron-right.svg'
-import { CONTACTS } from '@/config'
 import { assetUrl, formatPrice, hasPrice, TYPE_LABEL } from '@/format'
 import type { Item, Section } from '@/types'
 
@@ -84,7 +83,7 @@ const note = computed(() => {
   switch (shown.value?.status) {
     case 'example': return 'Пример работы мастерской. Похожую модель можно заказать — напишите нам.'
     case 'soldout': return 'Сейчас распродано. Напишите нам, чтобы узнать о новом тираже.'
-    case 'free': return 'Бесплатный мастер-класс — доступен после регистрации на сайте.'
+    case 'free': return 'Бесплатно.'
     default: return null
   }
 })
@@ -149,14 +148,10 @@ async function copyLink() {
           <p v-if="note" class="info__note">{{ note }}</p>
 
           <div class="info__actions">
-            <a class="btn btn--fill" :href="shown.url" target="_blank" rel="noopener">
-              {{ shown.status === 'sale' ? 'Купить на сайте' : 'Открыть на сайте' }}
-            </a>
             <button class="btn btn--stroke" type="button" @click="copyLink">
               {{ copied ? 'Ссылка скопирована' : 'Поделиться' }}
             </button>
           </div>
-          <a class="info__ask" :href="CONTACTS.page" target="_blank" rel="noopener">Задать вопрос автору →</a>
 
           <div v-if="paragraphs.length" class="info__text">
             <p v-for="(p, i) in paragraphs" :key="i">{{ p }}</p>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import logo from '@/assets/logo.svg'
-import { SITE_URL } from '@/config'
+import { isSectionShown } from '@/config'
 import type { Section } from '@/types'
 
 defineProps<{ sections: Section[]; active: string | null }>()
@@ -26,16 +26,13 @@ function pick(slug: string | null) {
 
       <nav id="header-nav" class="nav" :class="{ nav_active: menuOpen }" aria-label="Разделы каталога">
         <ul class="nav__list list-reset">
-          <li v-for="s in sections" :key="s.slug">
+          <li v-for="s in sections" :key="s.slug" :class="{ 'is-hidden': !isSectionShown(s.slug) }">
             <a
               :href="`#/${s.slug}`"
               class="nav__link"
               :aria-current="active === s.slug ? 'page' : undefined"
               @click.prevent="pick(s.slug)"
             >{{ s.name }}</a>
-          </li>
-          <li>
-            <a :href="SITE_URL" class="nav__link nav__link_site" target="_blank" rel="noopener">Сайт&nbsp;↗</a>
           </li>
         </ul>
       </nav>
@@ -114,8 +111,6 @@ function pick(slug: string | null) {
 
     @include hover { color: var(--color-primary); }
     &[aria-current='page']::after { transform: scaleX(1); }
-
-    &_site { color: var(--color-muted); }
   }
 
   @include tablet {

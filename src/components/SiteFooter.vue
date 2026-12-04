@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import logo from '@/assets/logo.svg'
 import vk from '@/assets/icons/vk.svg?raw'
 import ok from '@/assets/icons/ok.svg?raw'
-import { CONTACTS, SITE_URL, SOCIALS } from '@/config'
+import { SOCIALS, isSectionShown } from '@/config'
 import type { Section } from '@/types'
 
 const props = defineProps<{ sections: Section[]; updatedAt: string | null }>()
@@ -36,24 +36,16 @@ function pick(slug: string) {
       </div>
 
       <nav class="footer-nav" aria-label="Разделы каталога">
-        <div v-for="s in sections" :key="s.slug" class="footer-nav__col">
+        <div v-for="s in sections" :key="s.slug" class="footer-nav__col" :class="{ 'is-hidden': !isSectionShown(s.slug) }">
           <h3 class="footer-nav__title">
             <a :href="`#/${s.slug}`" @click.prevent="pick(s.slug)">{{ s.name }}</a>
           </h3>
         </div>
       </nav>
 
-      <div class="contacts">
-        <div>
-          <p class="contacts__title">Вопросы и заказы</p>
-          <a class="contacts__mail" :href="`mailto:${CONTACTS.email}`">{{ CONTACTS.email }}</a>
-        </div>
-        <a class="contacts__btn" :href="SITE_URL" target="_blank" rel="noopener">Перейти на сайт asiaverten.com</a>
-      </div>
-
       <p class="footer__copy">
         © Ася Вертен, авторское ирландское кружево.
-        <span v-if="updated">Каталог обновлён {{ updated }}. Актуальные цены и наличие — на сайте.</span>
+        <span v-if="updated">Каталог обновлён {{ updated }}.</span>
       </p>
     </div>
   </footer>
@@ -79,7 +71,8 @@ function pick(slug: string) {
 
   &__copy {
     margin: 0;
-    padding: 16px 0 24px;
+    padding: 20px 0 24px;
+    border-top: 1px solid var(--color-martinique);
     font-size: 13px;
     line-height: 1.5;
     color: var(--color-storm);
@@ -123,25 +116,4 @@ function pick(slug: string) {
   }
 }
 
-.contacts {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 30px 0;
-  border-top: 1px solid var(--color-light);
-  @include mobile { flex-direction: column; text-align: center; }
-
-  &__title { margin: 0 0 6px; font-size: 20px; }
-  &__mail { font-size: 15px; color: var(--color-muted); @include hover { color: var(--color-light); } }
-
-  &__btn {
-    padding: 18px 30px;
-    font-size: 18px;
-    background-color: var(--color-martinique);
-    transition: background-color 0.3s;
-    @include hover { background-color: var(--color-smoky); }
-    @include mobile { padding: 14px 20px; font-size: 16px; }
-  }
-}
 </style>

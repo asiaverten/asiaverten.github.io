@@ -6,6 +6,19 @@ export const CONTACTS = {
   email: 'administrator@asiaverten.com',
 }
 
+// Какие разделы показывать. Пустой список — все разделы.
+// Возможные: 'products', 'lessons', 'books', 'ebooks', 'online-lessons'
+export const VISIBLE_SECTIONS: string[] = ['books']
+
+// Скрытые товары (id из таблицы prices.csv)
+export const HIDDEN_ITEMS: string[] = [
+  'book/risuyu-kruzhevom-mechtu-kniga-5',
+  'book/risuyu-kruzhevom-mechtu-kniga-4',
+  'book/risuyu-kruzhevom-mechtu-kniga-3',
+]
+
+export const isSectionShown = (slug: string) => !VISIBLE_SECTIONS.length || VISIBLE_SECTIONS.includes(slug)
+
 export const SOCIALS = [
   { id: 'vk', label: 'ВКонтакте', url: 'https://vk.com/id409149375' },
   { id: 'ok', label: 'Одноклассники', url: 'https://ok.ru/ekskryuziv' },

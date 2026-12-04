@@ -8,12 +8,17 @@ import ItemDialog from './components/ItemDialog.vue'
 import { useCatalog } from './composables/useCatalog'
 import { useHashRoute } from './composables/useHashRoute'
 import type { Item } from './types'
+import { HIDDEN_ITEMS, VISIBLE_SECTIONS, isSectionShown } from './config'
 
 const { catalog, error } = useCatalog()
 const { route, go } = useHashRoute()
 
 const sections = computed(() => catalog.value?.sections ?? [])
-const items = computed(() => catalog.value?.items ?? [])
+const items = computed(() =>
+  (catalog.value?.items ?? []).filter((i) => isSectionShown(i.section) && !HIDDEN_ITEMS.includes(i.id)),
+)
+// Если открыт один раздел, он же стартовая страница
+const defaultSection = VISIBLE_SECTIONS.length === 1 ? VISIBLE_SECTIONS[0] : null
 
 const openItem = computed<Item | null>(() =>
   route.value.item ? (items.value.find((i) => i.id === route.value.item) ?? null) : null,
@@ -30,7 +35,10 @@ const list = computed(() => {
   return lastList
 })
 
-const currentSection = computed(() => sections.value.find((s) => s.slug === list.value.section) ?? null)
+const currentSection = computed(() => {
+  const slug = list.value.section && isSectionShown(list.value.section) ? list.value.section : defaultSection
+  return sections.value.find((s) => s.slug === slug) ?? null
+})
 
 const norm = (s: string) => s.toLowerCase().replace(/ё/g, 'е')
 
@@ -53,6 +61,7 @@ const visible = computed<Item[]>(() => {
 const groups = computed(() => {
   if (list.value.q.trim() || currentSection.value) return null
   return sections.value
+    .filter((s) => isSectionShown(s.slug))
     .map((s) => ({ section: s, items: items.value.filter((i) => i.section === s.slug) }))
     .filter((g) => g.items.length)
 })
@@ -106,14 +115,14 @@ watch(title, (t) => { document.title = t }, { immediate: true })
 
 <template>
   <div class="site-container">
-    <SiteHeader :sections="sections" :active="list.section" @select="setSection" />
+    <SiteHeader :sections="sections" :active="currentSection?.slug ?? null" @select="setSection" />
 
     <main id="main" class="catalog">
       <section class="catalog__intro container" aria-labelledby="intro-title">
         <h1 id="intro-title" class="section-title section-title_minus">Каталог</h1>
         <p class="section-text catalog__lead">
-          Модели, мастер-классы, книги и&nbsp;курсы Аси Вертен на&nbsp;одной странице.
-          Чтобы купить, откройте товар и&nbsp;перейдите на&nbsp;сайт или напишите нам.
+          Всё, что сейчас есть у&nbsp;Аси Вертен, на&nbsp;одной странице.
+          Чтобы заказать, напишите нам в&nbsp;сообщениях.
         </p>
       </section>
 
