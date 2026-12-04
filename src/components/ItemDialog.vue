@@ -1,0 +1,343 @@
+<script setup lang="ts">
+import { computed, nextTick, ref, watch } from 'vue'
+import chevronLeft from '@/assets/icons/chevron-left.svg'
+import chevronRight from '@/assets/icons/chevron-right.svg'
+import { CONTACTS } from '@/config'
+import { assetUrl, formatPrice, hasPrice, TYPE_LABEL } from '@/format'
+import type { Item, Section } from '@/types'
+
+const props = defineProps<{ item: Item | null; sections: Section[] }>()
+const emit = defineEmits<{ close: [] }>()
+
+const dialog = ref<HTMLDialogElement | null>(null)
+const scroller = ref<HTMLElement | null>(null)
+const index = ref(0)
+const copied = ref(false)
+// Последний открытый товар остаётся в разметке, пока диалог закрывается
+const shown = ref<Item | null>(null)
+
+watch(
+  () => props.item,
+  async (item) => {
+    const el = dialog.value
+    if (!el) return
+    if (item) {
+      shown.value = item
+      index.value = 0
+      copied.value = false
+      if (!el.open) {
+        el.showModal()
+        document.documentElement.style.overflow = 'hidden'
+      }
+      await nextTick()
+      scroller.value?.scrollTo({ top: 0 })
+    } else if (el.open) {
+      el.close()
+    }
+  },
+  { flush: 'post' },
+)
+
+function onClosed() {
+  document.documentElement.style.overflow = ''
+  if (props.item) emit('close')
+}
+
+const gallery = computed(() => shown.value?.gallery ?? [])
+const photo = computed(() => gallery.value[index.value] ?? null)
+const next = computed(() => gallery.value[(index.value + 1) % gallery.value.length] ?? null)
+
+function step(d: number) {
+  const n = gallery.value.length
+  if (n > 1) index.value = (index.value + d + n) % n
+}
+
+function onKey(e: KeyboardEvent) {
+  if ((e.target as HTMLElement).closest('a, button')) return
+  if (e.key === 'ArrowRight') step(1)
+  else if (e.key === 'ArrowLeft') step(-1)
+}
+
+let touchX: number | null = null
+function onTouchStart(e: TouchEvent) { touchX = e.touches[0]?.clientX ?? null }
+function onTouchEnd(e: TouchEvent) {
+  if (touchX === null) return
+  const dx = (e.changedTouches[0]?.clientX ?? touchX) - touchX
+  if (Math.abs(dx) > 40) step(dx < 0 ? 1 : -1)
+  touchX = null
+}
+
+function onBackdrop(e: MouseEvent) {
+  if (e.target === dialog.value) emit('close')
+}
+
+const categoryName = computed(() => {
+  const it = shown.value
+  if (!it) return ''
+  const sec = props.sections.find((s) => s.slug === it.section)
+  return sec?.categories.find((c) => c.slug === it.category)?.name ?? sec?.name ?? ''
+})
+
+const paragraphs = computed(() => (shown.value?.description ?? '').split(/\n{2,}/).map((p) => p.trim()).filter(Boolean))
+
+const note = computed(() => {
+  switch (shown.value?.status) {
+    case 'example': return 'Пример работы мастерской. Похожую модель можно заказать — напишите нам.'
+    case 'soldout': return 'Сейчас распродано. Напишите нам, чтобы узнать о новом тираже.'
+    case 'free': return 'Бесплатный мастер-класс — доступен после регистрации на сайте.'
+    default: return null
+  }
+})
+
+async function copyLink() {
+  const url = location.href
+  try {
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+      await navigator.share({ title: shown.value?.title, url })
+      return
+    }
+    await navigator.clipboard.writeText(url)
+    copied.value = true
+    setTimeout(() => { copied.value = false }, 2000)
+  } catch { /* пользователь отменил «Поделиться» */ }
+}
+</script>
+
+<template>
+  <dialog
+    ref="dialog"
+    class="dialog"
+    aria-labelledby="dialog-title"
+    @close="onClosed"
+    @cancel.prevent="emit('close')"
+    @click="onBackdrop"
+    @keydown="onKey"
+  >
+    <div v-if="shown" ref="scroller" class="dialog__inner">
+      <button class="dialog__close btn-reset" type="button" aria-label="Закрыть" @click="emit('close')">×</button>
+
+      <div class="dialog__grid">
+        <div class="gallery" @touchstart.passive="onTouchStart" @touchend="onTouchEnd">
+          <div class="gallery__frame">
+            <img
+              v-if="photo"
+              :key="photo.src"
+              class="gallery__img"
+              :src="assetUrl(photo.src)"
+              :width="photo.w"
+              :height="photo.h"
+              :alt="`${shown.title}, фото ${index + 1}`"
+            />
+            <!-- Подгружаем следующее фото заранее -->
+            <link v-if="next && gallery.length > 1" rel="prefetch" :href="assetUrl(next.src)" as="image" />
+          </div>
+          <div v-if="gallery.length > 1" class="gallery__nav">
+            <button class="gallery__btn btn-reset" type="button" aria-label="Предыдущее фото" @click="step(-1)">
+              <img :src="chevronLeft" alt="" width="12" height="22" />
+            </button>
+            <span class="gallery__count" aria-live="polite">{{ index + 1 }} / {{ gallery.length }}</span>
+            <button class="gallery__btn btn-reset" type="button" aria-label="Следующее фото" @click="step(1)">
+              <img :src="chevronRight" alt="" width="12" height="22" />
+            </button>
+          </div>
+        </div>
+
+        <div class="info">
+          <p class="info__subtitle">{{ TYPE_LABEL[shown.type] }}<template v-if="categoryName"> · {{ categoryName }}</template></p>
+          <h2 id="dialog-title" class="info__title">{{ shown.title }}</h2>
+          <p v-if="hasPrice(shown)" class="info__price">{{ formatPrice(shown) }}</p>
+          <p v-if="note" class="info__note">{{ note }}</p>
+
+          <div class="info__actions">
+            <a class="btn btn--fill" :href="shown.url" target="_blank" rel="noopener">
+              {{ shown.status === 'sale' ? 'Купить на сайте' : 'Открыть на сайте' }}
+            </a>
+            <button class="btn btn--stroke" type="button" @click="copyLink">
+              {{ copied ? 'Ссылка скопирована' : 'Поделиться' }}
+            </button>
+          </div>
+          <a class="info__ask" :href="CONTACTS.page" target="_blank" rel="noopener">Задать вопрос автору →</a>
+
+          <div v-if="paragraphs.length" class="info__text">
+            <p v-for="(p, i) in paragraphs" :key="i">{{ p }}</p>
+          </div>
+
+          <ul v-if="shown.videos.length" class="info__videos list-reset">
+            <li v-for="(v, i) in shown.videos" :key="v">
+              <a :href="`https://www.youtube.com/watch?v=${v}`" target="_blank" rel="noopener">
+                ▶ Видео{{ shown.videos.length > 1 ? ` ${i + 1}` : '' }} на YouTube
+              </a>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </dialog>
+</template>
+
+<style lang="scss" scoped>
+.dialog {
+  width: min(1140px, calc(100% - 40px));
+  max-width: none;
+  max-height: calc(100dvh - 40px);
+  padding: 0;
+  border: none;
+  color: var(--color-light);
+  background-color: var(--color-steel-gray);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+
+  &::backdrop { background: rgba(27, 25, 35, 0.85); }
+  &:focus-visible { outline: none; }
+
+  &[open] { animation: dialog-in 0.25s ease-out; }
+
+  @include mobile {
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+  }
+
+  &__inner {
+    position: relative;
+    max-height: calc(100dvh - 40px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    @include mobile { max-height: 100dvh; height: 100%; }
+  }
+
+  &__close {
+    position: sticky;
+    top: 12px;
+    float: right;
+    z-index: 2;
+    width: 44px;
+    height: 44px;
+    margin: 12px 12px -56px 0;
+    font-size: 32px;
+    line-height: 1;
+    background: var(--color-bastille);
+    border-radius: 50%;
+    transition: background-color 0.3s;
+    @include hover { background-color: var(--color-primary); }
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    gap: 40px;
+    padding: 40px;
+    @include tablet { grid-template-columns: 1fr; gap: 24px; padding: 0 0 30px; }
+  }
+}
+
+@keyframes dialog-in {
+  from { opacity: 0; transform: translateY(16px); }
+}
+
+.gallery {
+  align-self: start;
+  position: sticky;
+  top: 0;
+  @include tablet { position: static; }
+
+  &__frame {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 4 / 5;
+    background-color: var(--color-bastille);
+    border-radius: var(--radius);
+    overflow: hidden;
+    @include tablet { border-radius: 0; aspect-ratio: auto; height: min(62dvh, 115vw); }
+  }
+
+  &__img { width: 100%; height: 100%; object-fit: contain; }
+
+  &__nav {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    margin-top: 14px;
+  }
+
+  &__btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background-color: var(--color-martinique);
+    transition: background-color 0.3s;
+    @include hover { background-color: var(--color-smoky); }
+  }
+
+  &__count { min-width: 56px; text-align: center; font-size: 16px; color: var(--color-muted); }
+}
+
+.info {
+  @include tablet { padding: 0 20px; }
+
+  &__subtitle { margin: 0 0 10px; font-weight: 300; font-size: 14px; color: var(--color-muted); }
+
+  &__title {
+    margin: 0 50px 20px 0;
+    font-family: 'Lenora', serif;
+    font-weight: 500;
+    font-size: 44px;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+    @include tablet { margin-right: 0; font-size: 32px; }
+    @include mobile { font-size: 26px; }
+  }
+
+  &__price { margin: 0 0 20px; font-size: 32px; font-weight: 500; color: var(--color-primary); }
+
+  &__note {
+    margin: 0 0 24px;
+    padding-left: 16px;
+    border-left: 2px solid var(--color-primary);
+    font-size: 16px;
+    line-height: 1.5;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-bottom: 16px;
+    .btn { flex: 1 1 200px; }
+  }
+
+  &__ask {
+    display: inline-block;
+    margin-bottom: 30px;
+    font-size: 16px;
+    color: var(--color-muted);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    @include hover { color: var(--color-primary); }
+  }
+
+  &__text {
+    padding-top: 24px;
+    border-top: 1px solid var(--color-martinique);
+    font-size: 17px;
+    line-height: 1.6;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    p { margin: 0 0 14px; }
+    @include mobile { font-size: 15px; }
+  }
+
+  &__videos {
+    display: grid;
+    gap: 10px;
+    margin-top: 16px;
+    a { color: var(--color-primary); @include hover { text-decoration: underline; } }
+  }
+}
+</style>

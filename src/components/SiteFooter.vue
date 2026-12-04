@@ -1,0 +1,147 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import logo from '@/assets/logo.svg'
+import vk from '@/assets/icons/vk.svg?raw'
+import ok from '@/assets/icons/ok.svg?raw'
+import { CONTACTS, SITE_URL, SOCIALS } from '@/config'
+import type { Section } from '@/types'
+
+const props = defineProps<{ sections: Section[]; updatedAt: string | null }>()
+const emit = defineEmits<{ select: [slug: string] }>()
+
+const icons: Record<string, string> = { vk, ok }
+
+const updated = computed(() =>
+  props.updatedAt
+    ? new Date(props.updatedAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })
+    : null,
+)
+
+function pick(slug: string) {
+  emit('select', slug)
+  document.getElementById('main')?.scrollIntoView()
+}
+</script>
+
+<template>
+  <footer class="footer">
+    <div class="container">
+      <div class="footer__top">
+        <img class="footer__logo" :src="logo" alt="Ася Вертен" width="180" height="60" />
+        <ul class="social list-reset">
+          <li v-for="s in SOCIALS" :key="s.id">
+            <a :href="s.url" class="social__link" target="_blank" rel="noopener" :aria-label="s.label" v-html="icons[s.id]" />
+          </li>
+        </ul>
+      </div>
+
+      <nav class="footer-nav" aria-label="Разделы каталога">
+        <div v-for="s in sections" :key="s.slug" class="footer-nav__col">
+          <h3 class="footer-nav__title">
+            <a :href="`#/${s.slug}`" @click.prevent="pick(s.slug)">{{ s.name }}</a>
+          </h3>
+        </div>
+      </nav>
+
+      <div class="contacts">
+        <div>
+          <p class="contacts__title">Вопросы и заказы</p>
+          <a class="contacts__mail" :href="`mailto:${CONTACTS.email}`">{{ CONTACTS.email }}</a>
+        </div>
+        <a class="contacts__btn" :href="SITE_URL" target="_blank" rel="noopener">Перейти на сайт asiaverten.com</a>
+      </div>
+
+      <p class="footer__copy">
+        © Ася Вертен, авторское ирландское кружево.
+        <span v-if="updated">Каталог обновлён {{ updated }}. Актуальные цены и наличие — на сайте.</span>
+      </p>
+    </div>
+  </footer>
+</template>
+
+<style lang="scss" scoped>
+// По образцу футера макета (asiaverten/src/scss/components/_footer*.scss)
+.footer {
+  margin-top: auto;
+  padding-top: 65px;
+  background-color: var(--color-bastille);
+  @include mobile { padding-top: 40px; }
+
+  &__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    @include mobile { flex-direction: column; }
+  }
+
+  &__logo { width: 180px; height: 60px; object-fit: contain; }
+
+  &__copy {
+    margin: 0;
+    padding: 16px 0 24px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--color-storm);
+    @include mobile { text-align: center; }
+  }
+}
+
+.social {
+  display: flex;
+  gap: var(--grid-gap);
+
+  &__link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 35px;
+    height: 35px;
+    padding: 8px;
+    border-radius: 50%;
+    background-color: var(--color-martinique);
+    transition: background-color 0.3s;
+    @include hover { background-color: var(--color-primary); }
+
+    :deep(svg) { width: 100%; height: 100%; }
+  }
+}
+
+.footer-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 40px 0 30px;
+  @include mobile { flex-direction: column; align-items: center; text-align: center; gap: 14px; }
+
+  &__title {
+    margin: 0;
+    font-weight: 700;
+    font-size: 18px;
+    a { transition: color 0.3s; @include hover { color: var(--color-primary); } }
+  }
+}
+
+.contacts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 30px 0;
+  border-top: 1px solid var(--color-light);
+  @include mobile { flex-direction: column; text-align: center; }
+
+  &__title { margin: 0 0 6px; font-size: 20px; }
+  &__mail { font-size: 15px; color: var(--color-muted); @include hover { color: var(--color-light); } }
+
+  &__btn {
+    padding: 18px 30px;
+    font-size: 18px;
+    background-color: var(--color-martinique);
+    transition: background-color 0.3s;
+    @include hover { background-color: var(--color-smoky); }
+    @include mobile { padding: 14px 20px; font-size: 16px; }
+  }
+}
+</style>
